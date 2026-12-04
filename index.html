@@ -117,7 +117,7 @@ c4:[D,{k:'srv',l:'اسم الخادم',t:'S1'},...TR.map((x,i)=>sel('t'+i,x,LV,1
 const DEF=[['c1','كشاف','1234','كشاف'],['c1','متقدم','5678','متقدم'],['c1','مرشدات','7410','مرشدات'],['c1','رائدات','8520','رائدات'],['c1','مرشحين جواله','9630','مرشحين جواله'],['c3','SGS','SGS','*',1],['c4','SGS','SGS','*',1]];
 /* ---------- البيانات والمزامنة ---------- */
 const FB_KEY='AIzaSyAiA2tOrPV-3cLu199ZQEeLHG0W_vsUOQk';
-let FB=(localStorage.getItem('sgs_fb')||FB_URL).trim().replace(/\/$/,''),KEY=(localStorage.getItem('sgs_key')||FB_KEY).trim(),ON=false,SK='sgs3',TOK=null,RT=null,UID=null,EXP=0,LH='';
+let FB=(localStorage.getItem('sgs_fb')||FB_URL).trim().replace(/\/+$/,'');if(!/^https:\/\/[^\/]+\.(firebaseio\.com|firebasedatabase\.app)$/i.test(FB)){try{localStorage.removeItem('sgs_fb')}catch(x){}FB=FB_URL}let KEY=(localStorage.getItem('sgs_key')||FB_KEY).trim(),ON=false,SK='sgs3',TOK=null,RT=null,UID=null,EXP=0,LH='';
 function norm(d){d=d||{};d.recs=d.recs||{};['c1','c2','c3','c4'].forEach(k=>d.recs[k]=d.recs[k]||{});['names','profiles','log','cfg','sm'].forEach(k=>d[k]=d[k]||{});d.cfg.color=d.cfg.color||'#0b3d6e';return d}
 let DB;try{DB=norm(JSON.parse(localStorage.getItem(SK)))}catch(x){DB=norm()}
 const cache=()=>{};try{localStorage.removeItem(SK)}catch(x){}
@@ -127,7 +127,7 @@ const hx=s=>[...new TextEncoder().encode(s.toLowerCase())].map(b=>b.toString(16)
 async function idp(ep,b){const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+ep+'?key='+KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}),x=await r.json();if(!r.ok)throw(x.error&&x.error.message)||'ERR';return x}
 function setS(x){TOK=x.idToken;RT=x.refreshToken;UID=x.localId;EXP=Date.now()+(x.expiresIn-60)*1000}
 async function tok(){if(TOK&&Date.now()<EXP)return TOK;if(!RT)return null;try{const r=await fetch('https://securetoken.googleapis.com/v1/token?key='+KEY,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=refresh_token&refresh_token='+RT}),x=await r.json();if(!r.ok)return null;TOK=x.id_token;RT=x.refresh_token;EXP=Date.now()+(x.expires_in-60)*1000;return TOK}catch(z){return null}}
-const pub=p=>fetch(FB+'/sgs/'+p+'.json').then(r=>r.json());
+const pub=p=>fetch(FB+'/sgs/'+p+'.json').then(async r=>{const t=await r.text();try{return JSON.parse(t)}catch(x){throw 'رابط قاعدة البيانات مش شغال ('+FB+') — راجع رابط Firebase في خانة ربط قاعدة البيانات'}});
 async function api(m,p,b){if(!FB)return;const t=await tok();if(!t)return;try{const r=await fetch(FB+'/sgs'+(p?'/'+p:'')+'.json?auth='+t,{method:m,body:b===undefined?undefined:JSON.stringify(b)});if(r.status==401||r.status==403){alert('⛔ غير مسموح لك بهذه العملية');throw 0}if(!r.ok)throw 0;ON=true;st();return r.json()}catch(x){ON=false;st()}}
 function setP(p,v){const a=p.split('/');let o=DB;a.slice(0,-1).forEach(k=>o=o[k]=o[k]||{});v===null?delete o[a[a.length-1]]:o[a[a.length-1]]=v;norm(DB);cache()}
 const put=(p,v)=>{setP(p,v);return v===null?api('DELETE',p):api('PUT',p,v)};
@@ -144,7 +144,7 @@ function tick(){const d=new Date();$('#t').textContent='🕒 '+d.toLocaleTimeStr
 tick();setInterval(tick,1000);
 /* ---------- الدخول ---------- */
 function home(){S={};TOK=RT=null;LH='';DB=norm();st();app.innerHTML='<div class=grid>'+Object.entries(CARDS).map(([k,c])=>`<div class=card onclick="login('${k}')"><div class=ic>${c.i}</div><h3>${c.n}</h3><small class=d>${c.d||''}</small></div>`).join('')+'</div><div style="text-align:center"><button class=g onclick="setup()">🛠 إعداد أول مرة</button></div>'+((1)?`<div class=box><h3>🔗 ربط قاعدة البيانات</h3><input id=cu placeholder="رابط Realtime Database"><input id=ck placeholder="Web API Key"><button onclick="saveCfg()">حفظ</button></div>`:'')}
-function saveCfg(){localStorage.setItem('sgs_fb',$('#cu').value.trim());localStorage.setItem('sgs_key',$('#ck').value.trim());location.reload()}
+function saveCfg(){const u=$('#cu').value.trim(),k=$('#ck').value.trim();u?localStorage.setItem('sgs_fb',u):localStorage.removeItem('sgs_fb');k?localStorage.setItem('sgs_key',k):localStorage.removeItem('sgs_key');location.reload()}
 function login(k){const c=CARDS[k];app.innerHTML=`<div class=box><h2>${c.i} ${c.n}</h2><input id=u placeholder="اسم المستخدم"><input id=p type=password placeholder="كلمة المرور"><input id=nm placeholder="الاسم الثنائي (الاسم الأول + الأخير) - لو مطلوب"><button onclick="go('${k}')">دخول</button><button class=g onclick="home()">رجوع</button><p id=er class=er></p></div>`}
 async function go(k){const u=$('#u').value.trim(),p=$('#p').value.trim(),nm=$('#nm').value.trim();if(!u||!p)return;$('#er').textContent='⏳ جاري الدخول...';
 try{if(!FB||!KEY)throw 'لم يتم ربط القاعدة';let r=await pub('index/'+k+'_'+hx(u)),em=r&&r.email;if(!em){r=await pub('index/admin_'+hx(u));em=r&&r.email}if(!em){r=await pub('index/all_'+hx(u));em=r&&r.email}if(!em)throw 'اسم المستخدم غير موجود';
